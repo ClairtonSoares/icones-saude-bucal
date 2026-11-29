@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Saúde Bucal · Relatório situacional municipal</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="site-header no-print"><div><span class="eyebrow">SAÚDE BUCAL · ALAGOAS</span><h1>Relatório situacional municipal</h1><p>Consulte o painel e prepare o documento para impressão.</p></div><nav><button data-view="form" class="active">Relatório situacional</button><button data-view="panel">Painel interativo</button></nav></header>
+  <main>
+    <section id="panel-view" hidden class="no-print"><iframe title="Painel Saúde Bucal — Alagoas" loading="lazy" allowfullscreen src="https://app.powerbi.com/view?r=eyJrIjoiMjNhMDEzZmItOWFiZC00NTM1LThjOTMtODQzMDJkZTZjMTcxIiwidCI6ImRiNWFiODZiLTU5YWEtNDRjNS1hOGVmLTBjN2FlYzU5NWY5MyJ9"></iframe><p class="helper">Os filtros do painel são independentes dos filtros do relatório para impressão.</p></section>
+    <section id="form-view">
+      <div class="toolbar no-print"><div class="filters"><label>Município<select id="municipio" disabled></select></label><label>Ano<select id="ano" disabled></select></label><label>Quadrimestre<select id="quadrimestre" disabled></select></label><label>Equipe · somente indicadores eSB<select id="equipe" disabled></select></label></div><button id="print" class="primary" disabled>Imprimir relatório</button></div>
+      <div class="notice no-print" id="status" role="status">Carregando as bases do relatório…</div>
+      <div id="empty" class="empty no-print" hidden><h2>O formulário está pronto para receber os dados</h2><p>Importe o arquivo exportado do Power BI. Os resultados, conceitos e metas serão preservados conforme o modelo.</p></div>
+      <div id="document" aria-label="Documento com duas folhas A4"></div>
+      <details class="import-panel no-print"><summary>Atualização e conferência das bases</summary><p>Abra um JSON do portal ou o CSV gerado pela consulta de exportação. A importação serve para conferência local; não publica o arquivo no GitHub.</p><label class="file-label">Importar resultados<input id="import" type="file" accept=".json,.csv"></label><button id="download-data" disabled>Salvar base JSON validada</button><button id="demo">Visualizar exemplo de diagramação</button><p class="helper">Antes de imprimir: A4, orientação retrato, escala 100%, margens nenhuma e cabeçalhos/rodapés do navegador desativados. A prévia deve mostrar duas folhas. Ative gráficos de plano de fundo para preservar as cores.</p></details>
+    </section>
+  </main>
+  <footer class="site-footer no-print">Saúde Bucal · Alagoas · Consulta e impressão do relatório municipal</footer>
+</body>
+</html>
