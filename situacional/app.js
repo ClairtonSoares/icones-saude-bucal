@@ -21,6 +21,14 @@ function validate(input){
     if(!r.rows.some(x=>x.Secao==='geral')||!r.rows.some(x=>x.Secao==='presenca'))throw new Error('Faltam os dados gerais ou a identificação dos serviços.');
   }return input;
 }
+function parseRawNumber(value){
+  if(value === '' || value === null || value === undefined)return null;
+  if(typeof value === 'number')return Number.isFinite(value)?value:null;
+  const text=String(value).trim();
+  const normalized=text.includes(',')?text.replace(/\./g,'').replace(',','.'):text;
+  const parsed=Number(normalized);
+  return text!==''&&Number.isFinite(parsed)?parsed:null;
+}
 function parseCSV(text){
   text=text.replace(/^\uFEFF/,'');const first=text.split(/\r?\n/,1)[0];const sep=(first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length?';':',';
   const rows=[];let row=[],cell='',quote=false;
@@ -29,7 +37,7 @@ function parseCSV(text){
   const headers=(rows.shift()||[]).map(x=>x.replace(/^.*\[([^\]]+)\]$/,'$1').trim());
   for(const key of ['IBGE','Municipio','Ano','Quadrimestre','Equipe','Secao','Item'])if(!headers.includes(key))throw new Error('CSV sem a coluna '+key+'. Use a consulta de exportação do portal.');
   const records=new Map();
-  for(const values of rows){if(values.length!==headers.length)throw new Error('CSV com quantidade de colunas inconsistente.');const obj=Object.fromEntries(headers.map((h,i)=>[h,values[i]]));const key=[obj.IBGE,obj.Ano,obj.Quadrimestre,obj.Equipe].join('|');if(!records.has(key))records.set(key,{ibge:obj.IBGE,municipio:obj.Municipio,ano:Number(obj.Ano),quadrimestre:Number(obj.Quadrimestre),equipe:obj.Equipe,rows:[]});const r={};for(const h of ['Secao','Item','Mes','Ordem','Numerador','Denominador','Resultado','Conceito','Valor','Texto'])r[h]=obj[h]??'';for(const h of ['Ordem','Valor','Resultado'])if(r[h]!==''&&!Number.isNaN(Number(r[h])))r[h]=Number(r[h]);records.get(key).rows.push(r);}
+  for(const values of rows){if(values.length!==headers.length)throw new Error('CSV com quantidade de colunas inconsistente.');const obj=Object.fromEntries(headers.map((h,i)=>[h,values[i]]));const key=[obj.IBGE,obj.Ano,obj.Quadrimestre,obj.Equipe].join('|');if(!records.has(key))records.set(key,{ibge:obj.IBGE,municipio:obj.Municipio,ano:Number(obj.Ano),quadrimestre:Number(obj.Quadrimestre),equipe:obj.Equipe,rows:[]});const r={};for(const h of ['Secao','Item','Mes','Ordem','Numerador','Denominador','Resultado','Conceito','Valor','Texto'])r[h]=obj[h]??'';for(const h of ['Ordem','Valor','Resultado'])if(r[h]!==''&&parseRawNumber(r[h])!==null)r[h]=parseRawNumber(r[h]);records.get(key).rows.push(r);}
   return {schemaVersion:1,updatedAt:new Date().toISOString(),records:[...records.values()]};
 }
 function options(id,values,old){const el=$(id);el.replaceChildren(...values.map(([value,label])=>new Option(label,value)));el.disabled=!values.length;if(values.some(x=>String(x[0])===old))el.value=old;}
@@ -82,15 +90,25 @@ function render(){
   requestAnimationFrame(checkOverflow);
 }
 function checkOverflow(){let bad=false;for(const sheet of document.querySelectorAll('.sheet')){const footer=sheet.querySelector('.sheet-footer'),boundary=footer.getBoundingClientRect().top;for(const el of sheet.children)if(el!==footer&&el.getBoundingClientRect().bottom>boundary-2)bad=true;const identities=sheet.querySelector('.ceo-identities');if(identities&&identities.scrollHeight>identities.clientHeight+1)bad=true;sheet.classList.toggle('overflow-warning',bad);}if(bad){$('status').textContent='O conteúdo excedeu a área A4. Reduza o conteúdo ou ajuste a diagramação antes de imprimir; nenhum dado deve ser cortado.';$('status').classList.add('error');$('print').disabled=true;}else $('status').classList.remove('error');return !bad;}
-async function load(){try{const response=await fetch('dados.json',{cache:'no-cache'});if(!response.ok)throw new Error('Não foi possível carregar dados.json.');base=validate(await response.json());populate();}catch(e){$('status').textContent=e.message;$('status').classList.add('error');$('empty').hidden=false;}}
+async function decodeBase(input){
+  if(input?.encoding==='gzip-base64'){
+    if(typeof DecompressionStream==='undefined')throw new Error('Atualize o navegador para carregar a base compactada.');
+    const bytes=Uint8Array.from(atob(input.payload),c=>c.charCodeAt(0));
+    const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    input=await new Response(stream).json();
+  }
+  return validate(input);
+}
+async function load(){try{const response=await fetch('dados.json',{cache:'no-cache'});if(!response.ok)throw new Error('Não foi possível carregar dados.json.');base=await decodeBase(await response.json());populate();}catch(e){$('status').textContent=e.message;$('status').classList.add('error');$('empty').hidden=false;}}
 for(const id of ['municipio','ano','quadrimestre','equipe'])$(id).addEventListener('change',()=>populate(id));
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{const form=b.dataset.view==='form';$('form-view').hidden=!form;$('panel-view').hidden=form;document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x===b));}));
 $('print').addEventListener('click',()=>{if(current&&!demonstrating&&checkOverflow())window.print();});
-$('import').addEventListener('change',async e=>{try{const file=e.target.files[0];if(!file)return;if(file.size>40*1024*1024)throw new Error('Arquivo maior que 40 MB.');const data=await file.text();base=validate(file.name.toLowerCase().endsWith('.csv')?parseCSV(data):JSON.parse(data));demonstrating=false;populate();}catch(err){$('status').textContent=err.message;$('status').classList.add('error');}finally{e.target.value='';}});
+$('import').addEventListener('change',async e=>{try{const file=e.target.files[0];if(!file)return;if(file.size>40*1024*1024)throw new Error('Arquivo maior que 40 MB.');const data=await file.text();base=await decodeBase(file.name.toLowerCase().endsWith('.csv')?parseCSV(data):JSON.parse(data));demonstrating=false;populate();}catch(err){$('status').textContent=err.message;$('status').classList.add('error');}finally{e.target.value='';}});
 $('download-data').addEventListener('click',()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(base,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='dados.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
 $('demo').addEventListener('click',()=>{if(!confirm('Abrir um exemplo com dados fictícios? Ele serve somente para conferir a diagramação.'))return;demonstrating=true;base=demoData();populate();});
 function demoData(){const rows=[];const add=(Secao,Item,rest={})=>rows.push({Secao,Item,...rest});for(const [k,v]of Object.entries({competencia:'ago/2026',cobertura:'Referência ilustrativa',populacao:'Dados fictícios',financeira:'Referência financeira ilustrativa',periodo:'Exemplo de quadrimestre completo.'}))add('geral',k,{Texto:v});for(const s of ['CEO','LRPD','SESB'])add('presenca',s,{Valor:1});for(const s of ['eSF','eAP','eSB 40h','eSB 20h / 30h','UOM'])for(const t of ['Credenciadas','Homologadas','Pagas'])add('estrutura',s+'|'+t,{Texto:'5'});for(const s of ['40h — Modalidade I','40h — Modalidade II','20h semanais','30h semanais','Mod. I — Quilombolas/Assentados','Mod. II — Quilombolas/Assentados'])add('detalhe',s,{Texto:'0'});for(let i=1;i<=6;i++){for(let m=0;m<5;m++)add('indicador','B'+i,{Mes:m===4?'Consolidado':['mai/2026','jun/2026','jul/2026','ago/2026'][m],Ordem:m,Numerador:m===4?'1.000':String(200+m*20),Denominador:'2.000',Resultado:'12,50%',Conceito:'Exemplo'});add('nota','B'+i,{Texto:'—'});}add('cadastroCEO','0000000',{Texto:'Estabelecimento ilustrativo',Conceito:'Tipo II',Mes:'Não'});ceoCodes.forEach(c=>{add('ceo',c,{Valor:440,Denominador:400,Resultado:1.1});for(let i=1;i<=4;i++)add('ceoMensal',c,{Ordem:i,Valor:110});});add('lrpd','faixa',{Texto:'81 a 120 próteses/mês'});add('lrpd','inferior',{Valor:81});add('lrpd','superior',{Valor:120});add('lrpd','total',{Valor:350});for(let i=1;i<=4;i++){add('lrpdMensal','producao',{Ordem:i,Valor:50+i*15});add('sesbMensal','producao',{Ordem:i,Valor:200+i*100});}return{schemaVersion:1,updatedAt:new Date().toISOString(),records:[{ibge:'270000',municipio:'MUNICÍPIO ILUSTRATIVO',ano:2026,quadrimestre:2,equipe:'',rows}]};}
 load();
+
 
 
 
