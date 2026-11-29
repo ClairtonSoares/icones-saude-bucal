@@ -5,3 +5,5 @@
 .config table{font-size:6.5pt}.config td,.config th{padding:2px 3px}.indicator{height:24mm;min-height:24mm}.indicator td,.indicator th{padding:1px 3px}.chart-box{min-height:0;overflow:hidden}.service-row{height:15mm;min-height:15mm}.service-chart{min-height:0;padding:6px 7px}.monthly-plot{height:34mm}.service-kpi{font-size:6.5pt}.service-kpi div{margin-bottom:2px}
 
 
+.indicator{height:22.5mm;min-height:22.5mm}.indicator-body{padding:2px 4px}.indicator .scores{margin-top:2px;line-height:9px}
+
